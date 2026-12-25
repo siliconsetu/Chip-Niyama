@@ -1,0 +1,10 @@
+{ "signal": [
+  { "name": "clk",   "wave": "p............" },
+  { "name": "state", "wave": "=.=.=.=.....=", "data": ["FETCH", "IR", "DEC", "MUL x8", "FETCH"] },
+  { "name": "ir",    "wave": "x...=........", "data": ["0x0A MUL"] },
+  { "name": "c",     "wave": "x...........=", "data": ["A*B low"] },
+  { "name": "carry", "wave": "x...........=", "data": ["A*B>255"] }
+],
+  "head": { "text": "CPU8-X MUL, iterative (MUL_IMPL 1): edit for your choice at wavedrom.com/editor.html" },
+  "config": { "hscale": 1 }
+}

@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""cn: one command for every Chip Niyama lab.
+
+  ./cn setup <your-id>          once: team01 ... team12, or mentor
+  ./cn check                    are the tools and the PDK here?
+  ./cn lab01 ... ./cn lab09     run a lab and record its results
+  ./cn capstone                 full flow on your chosen variant
+  ./cn choose <0|1|2>           your multiplier: 0 software, 1 iterative, 2 single-cycle
+  ./cn show [labNN]             your recorded results
+  ./cn pack                     zip your results for the mentor (results_<id>.zip)
+  ./cn results                  mentor: collect zips in results/inbox and build the results deck
+  ./cn flow <open|cadence>      which tools Labs 1 and 4 to 9 use (default: open)
+
+Every lab writes results/<id>/<lab>.json in the same format, so the mentor's
+reference run and every team's run line up in one table.
+"""
+import glob, json, os, re, shutil, subprocess, sys, time, zipfile
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DES = os.path.join(ROOT, "design", "cpu8x")
+STATE = os.path.join(ROOT, ".cn")
+SIMDIR = os.path.join(STATE, "sim")      # per login, so users sharing a server never collide
+NAMES = {0: "software loop", 1: "iterative shift-add", 2: "single-cycle"}
+LIBRELANE_VERSION = "3.0.17"
+
+
+# ---------------------------------------------------------------- helpers
+def say(msg): print(f"\n== {msg}", flush=True)
+
+
+def sh(cmd, cwd=None, check=False, quiet=False):
+    """Run a shell command, echo it, return (rc, output)."""
+    print(f"$ {cmd}", flush=True)
+    p = subprocess.run(cmd, shell=True, cwd=cwd or ROOT, text=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if not quiet:
+        text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\]8;[^\x1b]*\x1b\\", "", p.stdout)
+        lines = [l for l in text.splitlines() if l.strip() and "━" not in l]
+        print("\n".join(lines[-40:]))
+    if check and p.returncode != 0:
+        sys.exit(f"Command failed ({p.returncode}). Fix the error above and run the lab again.")
+    return p.returncode, p.stdout
+
+
+def get(name, default=None):
+    f = os.path.join(STATE, name)
+    return open(f).read().strip() if os.path.exists(f) else default
+
+
+def put(name, value):
+    os.makedirs(STATE, exist_ok=True)
+    open(os.path.join(STATE, name), "w").write(str(value))
+
+
+def my_id():
+    i = get("id")
+    if not i:
+        sys.exit("Run ./cn setup <your-id> first (team01 ... team12, or mentor).")
+    return i
+
+
+def choice(args):
+    for a in args:
+        if a.startswith("--choice="):
+            return int(a.split("=", 1)[1])
+    c = get("choice")
+    if c is None:
+        sys.exit("Pick your multiplier first: ./cn choose 0|1|2  (0 software, 1 iterative, 2 single-cycle)")
+    return int(c)
+
+
+def results_line(out):
+    return {m.group(1): m.group(2) for m in re.finditer(r"^RESULT (\w+)=(\S+)", out, re.M)}
+
+
+def record(lab, values, mul_impl=None, note=""):
+    rid = my_id()
+    d = os.path.join(ROOT, "results", rid); os.makedirs(d, exist_ok=True)
+    name = lab if mul_impl is None else f"{lab}_m{mul_impl}"
+    rec = {"lab": lab, "id": rid, "mul_impl": mul_impl, "time": time.strftime("%Y-%m-%d %H:%M"),
+           "values": values, "note": note}
+    path = os.path.join(d, name + ".json")
+    json.dump(rec, open(path, "w"), indent=1)
+    say(f"Recorded {os.path.relpath(path, ROOT)}")
+    width = max(len(k) for k in values) if values else 0
+    for k, v in values.items():
+        print(f"   {k:<{width}}  {v}")
+
+
+def tool_version(cmd):
+    p = subprocess.run(cmd, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if p.returncode != 0 and not p.stdout:
+        return "missing"
+    line = (p.stdout.strip().splitlines() or ["missing"])[0]
+    m = re.search(r"\d+\.\d+(\.\d+)?", line)
+    return m.group(0) if m and "not found" not in line else "missing"
+
+
+def find_lib():
+    """sky130_fd_sc_hd typical-corner Liberty file from any SKY130A install."""
+    roots = [os.environ.get("PDK_ROOT", ""), os.path.expanduser("~/.ciel"), os.path.expanduser("~/.volare"),
+             "/usr/local/share/pdk", "/usr/share/pdk", os.path.expanduser("~/pdk")]
+    for r in roots:
+        if r and os.path.isdir(r):
+            hits = glob.glob(os.path.join(r, "**", "sky130A", "libs.ref", "sky130_fd_sc_hd", "lib",
+                                          "sky130_fd_sc_hd__tt_025C_1v80.lib"), recursive=True)
+            if hits:
+                return sorted(hits)[-1]
+    return None
+
+
+def rtl_core():
+    return os.path.join(DES, "rtl", "cpu8x_core.v")
+
+
+SIM_FILES = "tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v"
+
+
+def simulate(mul_impl, tool="iverilog", extra=""):
+    os.makedirs(SIMDIR, exist_ok=True)
+    if tool == "iverilog":
+        sh(f"iverilog -g2012 -DMUL_IMPL={mul_impl} -o {SIMDIR}/sim {SIM_FILES} {extra}", cwd=DES, check=True)
+        return sh(f"vvp -n {SIMDIR}/sim", cwd=DES)
+    shutil.rmtree(SIMDIR + "/v", ignore_errors=True)
+    sh(f"verilator --binary --timing -Wno-fatal -DMUL_IMPL={mul_impl} --Mdir {SIMDIR}/v "
+       f"--top-module tb_cpu8x {SIM_FILES} {extra}", cwd=DES, check=True, quiet=True)
+    return sh(SIMDIR + "/v/Vtb_cpu8x", cwd=DES)
+
+
+# ---------------------------------------------------------------- commands
+def cmd_setup(args):
+    if not args:
+        sys.exit("Usage: ./cn setup <your-id>   e.g. ./cn setup team05   (mentors: ./cn setup mentor)")
+    rid = re.sub(r"[^A-Za-z0-9_-]", "", args[0])
+    put("id", rid)
+    os.makedirs(os.path.join(ROOT, "results", rid), exist_ok=True)
+    say(f"You are {rid}. Results go to results/{rid}/. Next: ./cn check")
+
+
+def cmd_choose(args):
+    if not args or args[0] not in "012":
+        sys.exit("Usage: ./cn choose 0|1|2   (0 software loop, 1 iterative shift-add, 2 single-cycle)")
+    put("choice", args[0])
+    say(f"Your multiplier: MUL_IMPL={args[0]} ({NAMES[int(args[0])]}). Labs 4 to 9 and the capstone use it.")
+
+
+def check_tools():
+    v = {
+        "iverilog": tool_version("iverilog -V 2>&1 | head -1"),
+        "verilator": tool_version("verilator --version"),
+        "yosys": tool_version("yosys -V"),
+        "gtkwave": "present" if shutil.which("gtkwave") else "missing",
+        "python": tool_version("python3 --version"),
+        "docker": "present" if shutil.which("docker") else "missing",
+        "librelane": tool_version(f"{sys.executable} -m librelane --version 2>/dev/null | tail -1"),
+        "sky130_lib": "found" if find_lib() else "missing",
+    }
+    return v
+
+
+def cmd_check(args):
+    say("Tools")
+    v = check_tools()
+    for k, x in v.items():
+        print(f"   {k:<11} {x}")
+    need_fe = [k for k in ("iverilog", "verilator", "yosys", "python") if v[k] == "missing"]
+    if need_fe:
+        print(f"\n   Missing front-end tools: {', '.join(need_fe)}. Run: bash setup/install_ubuntu.sh")
+    if v["librelane"] == "missing" or v["docker"] == "missing":
+        print("   LibreLane or Docker is missing: Labs 7 to 9 need them (setup/README.md).")
+    if v["sky130_lib"] == "missing":
+        print("   SKY130 not found: Lab 3 needs it (setup/README.md, or set PDK_ROOT).")
+    return v
+
+
+def cmd_lab01(args):
+    say("Lab 1: kit check. Tools, then the CPU8 regression with the software multiply (MUL_IMPL=0)")
+    v = cmd_check(args)
+    rc, out = simulate(0, "iverilog")
+    r = results_line(out)
+    rc2, out2 = simulate(0, "verilator") if v["verilator"] != "missing" else (1, "")
+    r2 = results_line(out2)
+    vals = dict(v)
+    vals.update({"tests": r.get("tests", "?"), "fails_iverilog": r.get("fails", "?"),
+                 "fails_verilator": r2.get("fails", "n/a"), "cycles_fib14": r.get("cycles_fib14", "?")})
+    record("lab01", vals)
+
+
+SPEC_SECTIONS = ["1. Purpose", "2. Instruction encoding", "3. Behaviour", "4. Flags",
+                 "5. Timing", "6. Interface and reset", "7. Verification hooks"]
+
+
+def cmd_lab02(args):
+    say("Lab 2: spec check (your spec, block diagram and timing diagram)")
+    spec = os.path.join(DES, "spec", "CPU8X_MUL_Spec.md")
+    text = open(spec).read()
+    done = 0
+    for i, s in enumerate(SPEC_SECTIONS):
+        start = text.find("## " + s)
+        end = text.find("## ", start + 3) if start >= 0 else -1
+        body = text[start:end if end > 0 else None] if start >= 0 else ""
+        ok = start >= 0 and "TODO" not in body
+        done += ok
+        print(f"   {'done ' if ok else 'TODO '} {s}")
+    wave = os.path.join(DES, "spec", "mul_timing.json")
+    try:
+        json.load(open(wave)); wave_ok = "valid"
+    except Exception as e:
+        wave_ok = f"invalid ({e.__class__.__name__})"
+    drawio = "present" if glob.glob(os.path.join(DES, "spec", "*.drawio")) else "missing"
+    record("lab02", {"spec_sections_done": f"{done}/{len(SPEC_SECTIONS)}", "wavedrom_json": wave_ok,
+                     "block_diagram": drawio})
+
+
+def synth_area_delay(verilog, define, lib, top="cpu8x_core"):
+    ys = (f"read_verilog {define} {verilog}; synth -top {top} -flatten; dfflibmap -liberty {lib}; "
+          f"abc -liberty {lib} -D 1000 -script "
+          "+strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,{D};&put;buffer;upsize,{D};dnsize,{D};stime,-p; "
+          f"opt_clean; stat -liberty {lib}")
+    p = subprocess.run(["yosys", "-p", ys], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = p.stdout
+    area = re.findall(r"Chip area for module .*?: ([\d.]+)", out)
+    delay = re.findall(r"Delay =\s+([\d.]+) ps", out)
+    stat = out[out.rfind("Printing statistics"):] if "Printing statistics" in out else out
+    flops = sum(int(n) for n in re.findall(r"sky130_fd_sc_hd__(?:df|sdf|edf)\w+\s+(\d+)", stat))
+    cells = re.findall(r"Number of cells:\s+(\d+)", stat)
+    if not area or not delay:
+        print(out[-3000:])
+        sys.exit("Yosys did not report area or delay: see the log above.")
+    return float(area[-1]), float(delay[-1]) / 1000.0, flops, int(cells[-1]) if cells else 0
+
+
+def cmd_lab03(args):
+    say("Lab 3: architecture trade-off. Cycle model + Yosys on SKY130 for all three multipliers")
+    sys.path.insert(0, os.path.join(ROOT, "arch"))
+    import cycle_model
+    lib = find_lib()
+    if not lib:
+        sys.exit("SKY130 Liberty not found. Set PDK_ROOT or install the PDK (setup/README.md).")
+    print(f"   Liberty: {lib}")
+    rows = cycle_model.table(15, 17)
+    os.makedirs(os.path.join(ROOT, "arch", "out"), exist_ok=True)
+    vals = {}
+    lines = ["mul_impl,choice,area_um2,cells,flops,logic_delay_ns,cycles_mul_15x17,time_per_mul_ns_at_fmax,cycles_fib14"]
+    for r in rows:
+        m = r["mul_impl"]
+        net = os.path.join(ROOT, "arch", "ref", f"cpu8x_core_mul{m}.v")
+        area, delay, flops, cells = synth_area_delay(net, "", lib)
+        t = r["cycles_mul"] * delay
+        lines.append(f"{m},{NAMES[m]},{area:.0f},{cells},{flops},{delay:.2f},{r['cycles_mul']},{t:.0f},{r['cycles_fib14']}")
+        vals.update({f"m{m}_area_um2": round(area), f"m{m}_flops": flops, f"m{m}_logic_delay_ns": round(delay, 2),
+                     f"m{m}_cycles_mul": r["cycles_mul"], f"m{m}_ns_per_mul": round(t)})
+    csv = os.path.join(ROOT, "arch", "out", "ppa_table.csv")
+    open(csv, "w").write("\n".join(lines) + "\n")
+    say("PPA table (arch/out/ppa_table.csv)")
+    for l in lines:
+        print("   " + l.replace(",", "  |  "))
+    print("\n   Logic delay is ABC's estimate without wires; Lab 7 measures real timing with OpenSTA.")
+    c = get("choice")
+    vals["team_choice"] = c if c is not None else "not chosen yet: ./cn choose 0|1|2"
+    record("lab03", vals)
+
+
+def cmd_lab04(args):
+    m = choice(args)
+    say(f"Lab 4: your RTL with MUL_IMPL={m} ({NAMES[m]}). Lint, then simulate")
+    rc, out = sh(f"verilator --lint-only -Wall -DMUL_IMPL={m} --top-module cpu8x_top rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v",
+                 cwd=DES)
+    warns = len(re.findall(r"^%Warning", out, re.M)); errs = len(re.findall(r"^%Error", out, re.M))
+    rc, out = simulate(m, "iverilog")
+    r = results_line(out)
+    record("lab04", {"lint_warnings": warns, "lint_errors": errs, "tests": r.get("tests", "?"),
+                     "fails": r.get("fails", "?"), "cycles_mul_15x17": r.get("cycles_mul_15x17", "?"),
+                     "cycles_fib14": r.get("cycles_fib14", "?")}, mul_impl=m)
+
+
+def cmd_lab05(args):
+    m = choice(args)
+    say(f"Lab 5: regression with coverage, MUL_IMPL={m}")
+    shutil.rmtree(SIMDIR + "/cov", ignore_errors=True)
+    sh(f"verilator --cc --exe --build -j 4 --timing -Wno-fatal --coverage -DMUL_IMPL={m} --Mdir {SIMDIR}/cov "
+       f"--top-module tb_cpu8x {SIM_FILES} {DES}/tb/sim_main.cpp", cwd=DES, check=True, quiet=True)
+    if os.path.exists(os.path.join(DES, "coverage.dat")):
+        os.remove(os.path.join(DES, "coverage.dat"))
+    rc, out = sh(SIMDIR + "/cov/Vtb_cpu8x", cwd=DES)
+    r = results_line(out)
+    rc, cov = sh("verilator_coverage --annotate coverage_annotated coverage.dat", cwd=DES)
+    pct = re.findall(r"Total coverage \((\d+)/(\d+)\) ([\d.]+)%", cov)
+    print("   Annotated source: design/cpu8x/coverage_annotated/cpu8x_core.v  (lines marked %000000 never ran)")
+    record("lab05", {"tests": r.get("tests", "?"), "fails": r.get("fails", "?"), "mul_tests": r.get("mul_tests", "?"),
+                     "func_bins_hit": r.get("func_bins_hit", "?"),
+                     "line_coverage_pct": pct[-1][2] if pct else "?"}, mul_impl=m)
+
+
+def run_sva(m, core, sva):
+    shutil.rmtree(SIMDIR + "/sva", ignore_errors=True)
+    files = f"tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v {core} {sva}"
+    rc, out = sh(f"verilator --binary --timing --assert -Wno-fatal -DMUL_IMPL={m} --Mdir {SIMDIR}/sva "
+                 f"--top-module tb_cpu8x {files}", cwd=DES, quiet=True)
+    if rc != 0:
+        print(out[-3000:]); sys.exit("Assertion file does not compile: fix the error above.")
+    rc, out = sh(SIMDIR + "/sva/Vtb_cpu8x", cwd=DES)
+    fired = re.findall(r"Assertion failed in \S+\.(\w+)", out)
+    return ("ALL TESTS PASSED" in out and not fired), fired, out
+
+
+def cmd_lab06(args):
+    m = choice(args)
+    say(f"Lab 6: SVA assertions. First your design (MUL_IMPL={m}), then the suspect design")
+    sva = os.path.join(DES, "sva", "cpu8x_sva.sv")
+    n_assert = len(re.findall(r"^\s*\w+\s*:\s*assert property", open(sva).read(), re.M))
+    ok, fired, _ = run_sva(m, "rtl/cpu8x_core.v", sva)
+    suspect = os.path.join(ROOT, "labs", "lab06_sva", "suspect", "cpu8x_core_suspect.v")
+    say("Suspect design (iterative MUL): the testbench passes. Do your assertions agree?")
+    sok, sfired, sout = run_sva(1, suspect, sva)
+    record("lab06", {"assertions_in_file": n_assert, "own_design_clean": "yes" if ok else f"no ({','.join(fired) or 'tests failed'})",
+                     "suspect_caught": "yes: " + ",".join(sorted(set(sfired))) if sfired else "no"}, mul_impl=m)
+
+
+# ---------------------------------------------------------------- LibreLane labs
+PD_STEPS = {"lab07": ("OpenROAD.STAPrePNR", "Synthesis and timing before layout"),
+            "lab08": ("OpenROAD.CTS", "Floor plan, power plan, placement and clock tree"),
+            "lab09": (None, "Routing and sign-off: full flow"),
+            "capstone": (None, "Capstone: full flow on your own variant and clock")}
+
+
+def pd_config(m, period, extra=None):
+    rid = my_id()
+    work = os.path.join(ROOT, "pd", "work", rid); os.makedirs(work, exist_ok=True)
+    base = json.load(open(os.path.join(ROOT, "pd", "configs", "base.json")))
+    base["VERILOG_DEFINES"] = [f"MUL_IMPL={m}"]
+    base["CLOCK_PERIOD"] = period
+    base["VERILOG_FILES"] = "dir::../../../design/cpu8x/rtl/cpu8x_core.v"
+    base["PNR_SDC_FILE"] = base["SIGNOFF_SDC_FILE"] = "dir::../../constraints/cpu8x_core.sdc"
+    base["IO_PIN_ORDER_CFG"] = "dir::../../constraints/pin_order.cfg"
+    base.update(extra or {})
+    path = os.path.join(work, f"config_m{m}.json")
+    json.dump(base, open(path, "w"), indent=1)
+    return work, path
+
+
+def last_metrics(run_dir):
+    f = os.path.join(run_dir, "final", "metrics.json")
+    if os.path.exists(f):
+        return json.load(open(f))
+    states = sorted(glob.glob(os.path.join(run_dir, "*", "state_out.json")))
+    for s in reversed(states):
+        try:
+            return json.load(open(s)).get("metrics", {})
+        except Exception:
+            pass
+    return {}
+
+
+PD_KEYS = [("design__instance__count", "cells"), ("design__instance__area", "cell_area_um2"),
+           ("design__die__area", "die_area_um2"), ("design__instance__utilization", "utilization"),
+           ("timing__setup__ws", "setup_wns_ns"), ("timing__hold__ws", "hold_wns_ns"),
+           ("clock__skew__worst_setup", "clock_skew_ns"), ("route__wirelength", "wirelength_um"),
+           ("route__drc_errors", "route_drc"), ("magic__drc_error__count", "magic_drc"),
+           ("klayout__drc_error__count", "klayout_drc"), ("design__lvs_error__count", "lvs_errors"),
+           ("power__total", "power_w")]
+
+
+def cmd_pd(lab, args):
+    m = choice(args)
+    period = 10.0
+    for a in args:
+        if a.startswith("--period="):
+            period = float(a.split("=", 1)[1])
+    step, what = PD_STEPS[lab]
+    say(f"{lab}: {what}. MUL_IMPL={m}, clock {period} ns, LibreLane {LIBRELANE_VERSION} (Docker)")
+    work, cfg = pd_config(m, period)
+    tag = f"{lab}_m{m}_p{str(period).replace('.', 'p')}"
+    to = f"--to {step} " if step else ""
+    pdk = ""
+    if os.environ.get("CN_MANUAL_PDK_ROOT"):      # a SKY130A tree not managed by ciel (e.g. a USB copy)
+        pdk = f"--manual-pdk --pdk-root {os.environ['CN_MANUAL_PDK_ROOT']} "
+    if not os.path.realpath(ROOT).startswith(os.path.realpath(os.path.expanduser("~"))):
+        sys.exit("Keep the repo inside your home folder: LibreLane's Docker container only sees your home folder.")
+    ll = f"{sys.executable} -m librelane --dockerized {pdk}--run-tag {tag} --overwrite {to}{os.path.basename(cfg)}"
+    # LibreLane starts Docker with a terminal (-t); 'script' gives it one when cn is not run from a terminal
+    cmd = ll if sys.stdin.isatty() else f"script -qec '{ll}' /dev/null"
+    rc, out = sh(cmd, cwd=work)
+    run_dir = os.path.join(work, "runs", tag)
+    met = last_metrics(run_dir)
+    if not met:
+        sys.exit(f"No metrics in {run_dir}. Read the LibreLane messages above.")
+    vals = {"clock_ns": period, "flow_ok": "yes" if rc == 0 else f"no (rc {rc})"}
+    for k, short in PD_KEYS:
+        if k in met:
+            v = met[k]
+            vals[short] = round(v, 4) if isinstance(v, float) else v
+    print(f"   Run folder: {os.path.relpath(run_dir, ROOT)}")
+    if not step:
+        print("   Layout: cd pd/work/<id> && python3 -m librelane --dockerized --last-run --flow OpenInKLayout " + os.path.basename(cfg))
+    record(lab, vals, mul_impl=m)
+
+
+# ---------------------------------------------------------------- results
+def cmd_show(args):
+    d = os.path.join(ROOT, "results", my_id())
+    for f in sorted(glob.glob(os.path.join(d, "*.json"))):
+        r = json.load(open(f))
+        if args and not os.path.basename(f).startswith(args[0]):
+            continue
+        print(f"\n{os.path.basename(f)}  ({r['time']})")
+        for k, v in r["values"].items():
+            print(f"   {k:<22} {v}")
+
+
+def cmd_pack(args):
+    rid = my_id()
+    out = os.path.join(ROOT, f"results_{rid}.zip")
+    with zipfile.ZipFile(out, "w") as z:
+        for f in glob.glob(os.path.join(ROOT, "results", rid, "*.json")):
+            z.write(f, os.path.relpath(f, ROOT))
+    say(f"Wrote {os.path.relpath(out, ROOT)}: give it to the mentor (USB, mail or the hub).")
+
+
+def cmd_results(args):
+    inbox = os.path.join(ROOT, "results", "inbox"); os.makedirs(inbox, exist_ok=True)
+    for z in glob.glob(os.path.join(inbox, "*.zip")):
+        with zipfile.ZipFile(z) as zz:
+            for n in zz.namelist():
+                if n.startswith("results/") and n.endswith(".json") and ".." not in n:
+                    zz.extract(n, ROOT)
+        print(f"   unpacked {os.path.basename(z)}")
+    sh(f"{sys.executable} tools/results_deck.py", check=True)
+
+
+def flow():
+    return os.environ.get("CN_FLOW") or get("flow", "open")
+
+
+def cmd_flow(args):
+    if args and args[0] in ("open", "cadence"):
+        put("flow", args[0])
+    say(f"Flow: {flow()}" + ("  (Cadence labs are an UNTESTED first cut: commercial/README.md)" if flow() == "cadence" else ""))
+
+
+def cadence_dispatch(name, args):
+    sys.path.insert(0, os.path.join(ROOT, "commercial", "cadence"))
+    import cn_cadence
+    me = sys.modules[__name__]
+    if name in cn_cadence.LABS:
+        return cn_cadence.LABS[name](me, args)
+    if name in cn_cadence.PD:
+        period = 10.0
+        for a in args:
+            if a.startswith("--period="):
+                period = float(a.split("=", 1)[1])
+        return cn_cadence.PD[name](me, args, period)
+    return COMMANDS[name](args)       # Labs 2 and 3 are the same in both flows
+
+
+COMMANDS = {"flow": cmd_flow, "setup": cmd_setup, "choose": cmd_choose, "check": cmd_check, "show": cmd_show, "pack": cmd_pack,
+            "results": cmd_results, "lab01": cmd_lab01, "lab02": cmd_lab02, "lab03": cmd_lab03, "lab04": cmd_lab04,
+            "lab05": cmd_lab05, "lab06": cmd_lab06}
+for _lab in PD_STEPS:
+    COMMANDS[_lab] = (lambda l: (lambda a: cmd_pd(l, a)))(_lab)
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        print(__doc__); sys.exit(0 if len(sys.argv) < 2 else 1)
+    if flow() == "cadence" and sys.argv[1].startswith(("lab", "capstone")):
+        cadence_dispatch(sys.argv[1], sys.argv[2:])
+    else:
+        COMMANDS[sys.argv[1]](sys.argv[2:])

@@ -1,0 +1,10 @@
+// Hardware multiply (needs MUL_IMPL 1 or 2): mem[66] = mem[64] * mem[65] (low byte)
+@00
+00 40       // 00: LOAD (64) -> A        x
+01 41       // 02: LOAD (65) -> B        y
+0A          // 04: MUL A,B -> C          C = low byte of x*y, carry = overflow
+04 42       // 05: LOAD C -> (66)
+08 42       // 07: OUT (66)
+09          // 09: HALT
+@40
+00 00 00    // 64: x, 65: y, 66: result (the testbench writes x and y)

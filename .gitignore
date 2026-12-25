@@ -1,0 +1,11 @@
+.cn/
+pd/work/
+results/inbox/
+results_*.zip
+dist/
+arch/out/
+design/cpu8x/coverage.dat
+design/cpu8x/coverage_annotated/
+obj_dir/
+*.vcd
+__pycache__/

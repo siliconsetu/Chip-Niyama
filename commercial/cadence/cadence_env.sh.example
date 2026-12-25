@@ -1,0 +1,24 @@
+# Copy to cadence_env.sh, fill in for the college's servers, then add to ~/.bashrc:
+#   source ~/Chip-Niyama/commercial/cadence/cadence_env.sh
+# The lab admin knows these paths ("module load" lines work too).
+
+# Licence server
+export CDS_LIC_FILE=5280@license-server            # ask the lab admin
+
+# Tool installs (example layout: /cad/cadence/<TOOL><VERSION>)
+export PATH=/cad/cadence/XCELIUM2309/tools/bin:$PATH     # xrun, imc, simvision
+export PATH=/cad/cadence/DDI231/GENUS231/bin:$PATH
+export PATH=/cad/cadence/DDI231/INNOVUS231/bin:$PATH
+export PATH=/cad/cadence/CONFRML231/bin:$PATH            # lec
+export PATH=/cad/cadence/SSV231/bin:$PATH                # tempus
+export PATH=/cad/cadence/PEGASUS231/bin:$PATH
+
+# SKY130 (open_pdks, carried in on USB if the server has no internet)
+export PDK_ROOT=/cad/pdk
+export CN_SKY130_REF=$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd
+
+# From a SKY130 Cadence kit (e.g. the community kit github.com/ravengraves/sky130_cadence), if installed
+# export CN_QRC_TECH=/cad/pdk/sky130_cadence/qrc/qrcTechFile
+# export CN_STREAMOUT_MAP=/cad/pdk/sky130_cadence/innovus/streamOut.map
+# export CN_PEGASUS_DRC='pegasus -drc -dp 4 -gds {gds} -top_cell {top} -run_dir {out} /cad/pdk/sky130_cadence/pegasus/drc.rule'
+# export CN_PEGASUS_LVS='pegasus -lvs -dp 4 -gds {gds} -source_verilog {netlist} -top_cell {top} -run_dir {out} /cad/pdk/sky130_cadence/pegasus/lvs.rule'
