@@ -390,6 +390,11 @@ def cmd_pd(lab, args):
         if k in met:
             v = met[k]
             vals[short] = round(v, 4) if isinstance(v, float) else v
+    fill = met.get("design__instance__count__class:fill_cell")
+    if fill is not None and "cells" in vals:
+        # Filler count depends on the PDK build, so "cells" leaves fillers out and they are listed apart
+        vals["cells"] = vals["cells"] - fill
+        vals["fill_cells"] = fill
     print(f"   Run folder: {os.path.relpath(run_dir, ROOT)}")
     if not step:
         print("   Layout: cd pd/work/<id> && python3 -m librelane --dockerized --last-run --flow OpenInKLayout " + os.path.basename(cfg))
