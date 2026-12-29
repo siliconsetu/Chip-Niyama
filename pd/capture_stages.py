@@ -1,6 +1,6 @@
 # Capture stage-by-stage results of one LibreLane run, for the PD results deck.
-# Run INSIDE the LibreLane container, from pd/labs/cpu8_pd/configs:
-#     bash ../tools/capture_stages.sh <run-tag>           e.g. bash ../tools/capture_stages.sh l5_base
+# Called by ./cn pictures (or capture_stages.sh) inside the LibreLane container, from pd/work/<id>:
+#     bash ../../capture_stages.sh <run-tag>           e.g. bash ../../capture_stages.sh lab09_m1_p10p0
 # or directly:
 #     klayout -b -r capture_stages.py -rd run=runs/p_base -rd out=stage_capture -rd pdk=<.../sky130A>
 # Writes <out>/stage_metrics.json (all metrics at the end of each stage) and <out>/*.png (layout pictures).

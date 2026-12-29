@@ -1,0 +1,54 @@
+
+== Lab 1: kit check. Tools, then the CPU8 regression with the software multiply (MUL_IMPL=0)
+
+== Tools
+   iverilog    12.0
+   verilator   5.020
+   yosys       0.33
+   gtkwave     present
+   python      3.13.18
+   docker      present
+   librelane   missing
+   sky130_lib  found
+   LibreLane or Docker is missing: Labs 7 to 9 need them (setup/README.md).
+$ iverilog -g2012 -DMUL_IMPL=0 -o /root/cap/.cn/sim/sim tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v 
+
+$ vvp -n /root/cap/.cn/sim/sim
+CPU8-X testbench, MUL_IMPL=0
+PASS-COUNT after Fibonacci: 15 of 15
+RESULT mul_impl=0
+RESULT tests=28
+RESULT fails=0
+RESULT mul_tests=12
+RESULT cycles_mul_15x17=475
+RESULT cycles_fib14=548
+RESULT func_bins_hit=0/5
+ALL TESTS PASSED
+tb/tb_cpu8x.v:108: $finish called at 316696000 (1ps)
+$ verilator --binary --timing -Wno-fatal -DMUL_IMPL=0 --Mdir /root/cap/.cn/sim/v --top-module tb_cpu8x tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v 
+$ /root/cap/.cn/sim/v/Vtb_cpu8x
+CPU8-X testbench, MUL_IMPL=0
+PASS-COUNT after Fibonacci: 15 of 15
+RESULT mul_impl=0
+RESULT tests=28
+RESULT fails=0
+RESULT mul_tests=12
+RESULT cycles_mul_15x17=475
+RESULT cycles_fib14=548
+RESULT func_bins_hit=0/5
+ALL TESTS PASSED
+- tb/tb_cpu8x.v:108: Verilog $finish
+
+== Recorded results/team05/lab01.json
+   iverilog         12.0
+   verilator        5.020
+   yosys            0.33
+   gtkwave          present
+   python           3.13.18
+   docker           present
+   librelane        missing
+   sky130_lib       found
+   tests            28
+   fails_iverilog   0
+   fails_verilator  0
+   cycles_fib14     548

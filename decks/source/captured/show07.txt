@@ -1,0 +1,30 @@
+
+lab07_m0.json  (2026-12-24 02:39)
+   clock_ns               10.0
+   flow_ok                yes
+   cells                  310
+   cell_area_um2          4117.6992
+   setup_wns_ns           1.7662
+   hold_wns_ns            0.0047
+   clock_skew_ns          0.25
+   power_w                0.0004
+
+lab07_m1.json  (2026-12-24 02:41)
+   clock_ns               10.0
+   flow_ok                yes
+   cells                  431
+   cell_area_um2          5529.0528
+   setup_wns_ns           1.5298
+   hold_wns_ns            0.0047
+   clock_skew_ns          0.25
+   power_w                0.0005
+
+lab07_m2.json  (2026-12-24 02:44)
+   clock_ns               10.0
+   flow_ok                yes
+   cells                  578
+   cell_area_um2          6676.4032
+   setup_wns_ns           1.924
+   hold_wns_ns            0.0047
+   clock_skew_ns          0.25
+   power_w                0.0006

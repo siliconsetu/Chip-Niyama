@@ -10,18 +10,29 @@ source ~/cn-venv/bin/activate
 ./cn check                            # every line should say a version, "present" or "found"
 ```
 
-## No internet (lab server or laptop)
-The USB drive has the same repo as a zip plus the large downloads:
+## No internet (lab server or laptop): the lab kit
+The mentor builds one kit folder on a machine with internet and Docker: `bash tools/make_release.sh --usb`
+(writes `dist/usb/`, about 2.1 GB, every file under 4 GB).
 
-| File on the USB | What to do |
+| File in the kit | What it is |
 |---|---|
-| `Chip-Niyama_student.zip` | `unzip Chip-Niyama_student.zip -d ~` (same folders as the git clone) |
-| `librelane-3.0.17-image.tar` | `docker load -i librelane-3.0.17-image.tar` |
-| `sky130-ciel.tar.gz` | `tar xzf sky130-ciel.tar.gz -C ~` (creates `~/.ciel`) |
-| `wheels/` | `pip install --no-index -f wheels librelane==3.0.17 python-pptx` |
-| `apt-debs/` | `sudo dpkg -i apt-debs/*.deb` (Icarus, Verilator, Yosys, GTKWave for Ubuntu 24.04) |
+| `Chip-Niyama_student.zip`, `Chip-Niyama_mentor.zip` | the repo (the student one has no `mentor/`) |
+| `librelane-3.0.17-image.tar.gz` | the LibreLane container: Icarus, Verilator, Yosys, OpenROAD, KLayout, Magic, Netgen |
+| `sky130-hd-pdk.tar.gz` | SKY130A with `sky130_fd_sc_hd` only |
+| `cn-tools-conda.tar.gz` | portable Icarus, Verilator with g++, Yosys, Python: any x86-64 Linux with glibc 2.17+, no root |
+| `lab_probe.sh` | read-only report on a machine: OS, resources, Docker, Cadence, licence, reachable sites |
+| `lab_install.sh` | the installer below |
 
-The mentor builds the USB kit with `bash tools/make_release.sh --usb` on a machine with internet.
+```bash
+cd ~/kit && sha256sum -c SHA256SUMS                                   # every line OK
+bash ~/kit/lab_install.sh shared ~/kit /opt/chip-niyama               # once per server (or ~/cn-shared)
+bash /opt/chip-niyama/lab_install.sh user /opt/chip-niyama team05     # once per login
+source ~/.bashrc && cd ~/Chip-Niyama && ./cn check
+```
+
+No root is needed. Where LibreLane is not installed, `./cn lab07` to `lab09` and `./cn pictures` run inside the
+LibreLane container by themselves (Docker or Podman). `bash tools/cn_shell.sh` opens a shell in that container.
+Cadence: `bash tools/cadence_find.sh` writes `commercial/cadence/cadence_env.sh` (see `commercial/README.md`).
 
 ## Versions we test with
 Ubuntu 24.04 packages: Icarus 12.0, Verilator 5.020, Yosys 0.33. LibreLane 3.0.17 (Docker), SKY130A with `sky130_fd_sc_hd`.

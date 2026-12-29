@@ -9,3 +9,4 @@ design/cpu8x/coverage_annotated/
 obj_dir/
 *.vcd
 __pycache__/
+commercial/cadence/cadence_env.sh*

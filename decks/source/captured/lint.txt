@@ -1,0 +1,7 @@
+%Warning-WIDTHTRUNC: design/cpu8x/rtl/cpu8x_core.v:179:27: Operator ASSIGNDLY expects 8 bits on the Assign RHS, but Assign RHS's SEL generates 9 bits.
+                                                     : ... note: In instance 'cpu8x_top.u_core'
+  179 |                         c <= pnext[8:0];
+      |                           ^~
+                     ... For warning description see https://verilator.org/warn/WIDTHTRUNC?v=5.020
+                     ... Use "/* verilator lint_off WIDTHTRUNC */" and lint_on around source to disable this message.
+%Error: Exiting due to 1 warning(s)

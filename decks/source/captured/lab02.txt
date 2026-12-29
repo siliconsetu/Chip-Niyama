@@ -1,0 +1,14 @@
+
+== Lab 2: spec check (your spec, block diagram and timing diagram)
+   done  1. Purpose
+   done  2. Instruction encoding
+   done  3. Behaviour
+   done  4. Flags
+   done  5. Timing
+   done  6. Interface and reset
+   done  7. Verification hooks
+
+== Recorded results/team05/lab02.json
+   spec_sections_done  7/7
+   wavedrom_json       valid
+   block_diagram       present

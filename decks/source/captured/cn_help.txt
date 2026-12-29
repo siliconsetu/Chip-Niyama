@@ -1,0 +1,16 @@
+cn: one command for every Chip Niyama lab.
+
+  ./cn setup <your-id>          once: team01 ... team12, or mentor
+  ./cn check                    are the tools and the PDK here?
+  ./cn lab01 ... ./cn lab09     run a lab and record its results
+  ./cn capstone                 full flow on your chosen variant
+  ./cn choose <0|1|2>           your multiplier: 0 software, 1 iterative, 2 single-cycle
+  ./cn show [labNN]             your recorded results
+  ./cn pack                     zip your results for the mentor (results_<id>.zip)
+  ./cn results                  mentor: collect zips in results/inbox and build the results deck
+  ./cn pictures [labNN]         layout pictures of your latest Lab 8 or 9 run (needs Docker)
+  ./cn flow <open|cadence>      which tools Labs 1 and 4 to 9 use (default: open)
+
+Every lab writes results/<id>/<lab>.json in the same format, so the mentor's
+reference run and every team's run line up in one table.
+

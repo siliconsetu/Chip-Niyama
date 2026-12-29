@@ -1,0 +1,8 @@
+76:            S_MRD:   begin mem_addr = ar; mem_we = 1'b1; end   // DEMO BUG
+CPU8-X testbench, MUL_IMPL=1
+[65000] %Error: cpu8x_sva.sv:16: Assertion failed in TOP.tb_cpu8x.dut.u_core.u_sva.a_we_only_in_mwr: 'assert' failed.
+%Error: /root/cap/mentor/sva/cpu8x_sva.sv:16: Verilog $stop
+Aborting...
+mentor/demos/demo_sva_fail.sh: line 12:  4466 Aborted                 "$T/obj/Vtb_cpu8x"
+      4467 Done                    | head -5
+Point at: the time, the assertion name (a_we_only_in_mwr), the instance path.

@@ -9,6 +9,7 @@
   ./cn show [labNN]             your recorded results
   ./cn pack                     zip your results for the mentor (results_<id>.zip)
   ./cn results                  mentor: collect zips in results/inbox and build the results deck
+  ./cn pictures [labNN]         layout pictures of your latest Lab 8 or 9 run (needs Docker)
   ./cn flow <open|cadence>      which tools Labs 1 and 4 to 9 use (default: open)
 
 Every lab writes results/<id>/<lab>.json in the same format, so the mentor's
@@ -22,6 +23,8 @@ STATE = os.path.join(ROOT, ".cn")
 SIMDIR = os.path.join(STATE, "sim")      # per login, so users sharing a server never collide
 NAMES = {0: "software loop", 1: "iterative shift-add", 2: "single-cycle"}
 LIBRELANE_VERSION = "3.0.17"
+# Set by tools/cn_shell.sh: we are inside the LibreLane container, so every tool is local (no Docker calls)
+IN_CONTAINER = os.environ.get("CN_IN_CONTAINER") == "1"
 
 
 # ---------------------------------------------------------------- helpers
@@ -116,6 +119,18 @@ def rtl_core():
 SIM_FILES = "tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v"
 
 
+def cxx_ok():
+    """Verilator builds C++: it needs a compiler (missing in the LibreLane container)."""
+    return bool(shutil.which("g++") or shutil.which("c++") or shutil.which("clang++"))
+
+
+def need_cxx(lab):
+    if not cxx_ok():
+        sys.exit(f"{lab} needs Verilator with a C++ compiler (g++), and there is none here. Inside the LibreLane "
+                 "container there is no compiler: run this lab with the Ubuntu or conda setup, or with "
+                 "./cn flow cadence (Xcelium).")
+
+
 def simulate(mul_impl, tool="iverilog", extra=""):
     os.makedirs(SIMDIR, exist_ok=True)
     if tool == "iverilog":
@@ -151,10 +166,12 @@ def check_tools():
         "yosys": tool_version("yosys -V"),
         "gtkwave": "present" if shutil.which("gtkwave") else "missing",
         "python": tool_version("python3 --version"),
-        "docker": "present" if shutil.which("docker") else "missing",
-        "librelane": tool_version(f"{sys.executable} -m librelane --version 2>/dev/null | tail -1"),
+        "docker": "inside container" if IN_CONTAINER else ("present" if shutil.which("docker") else "missing"),
+        "librelane": tool_version(f"{sys.executable} -m librelane --version 2>/dev/null | grep -i -m1 'librelane'"),
         "sky130_lib": "found" if find_lib() else "missing",
     }
+    if v["verilator"] != "missing" and not cxx_ok():
+        v["verilator"] += " (no C++ compiler: lint only, Labs 5 and 6 need one)"
     return v
 
 
@@ -166,7 +183,9 @@ def cmd_check(args):
     need_fe = [k for k in ("iverilog", "verilator", "yosys", "python") if v[k] == "missing"]
     if need_fe:
         print(f"\n   Missing front-end tools: {', '.join(need_fe)}. Run: bash setup/install_ubuntu.sh")
-    if v["librelane"] == "missing" or v["docker"] == "missing":
+    if v["librelane"] == "missing" and (shutil.which("docker") or shutil.which("podman")):
+        print("   Labs 7 to 9 will run inside the LibreLane container (tools/cn_shell.sh), started by ./cn itself.")
+    elif v["librelane"] == "missing" or (v["docker"] == "missing" and not IN_CONTAINER):
         print("   LibreLane or Docker is missing: Labs 7 to 9 need them (setup/README.md).")
     if v["sky130_lib"] == "missing":
         print("   SKY130 not found: Lab 3 needs it (setup/README.md, or set PDK_ROOT).")
@@ -178,7 +197,7 @@ def cmd_lab01(args):
     v = cmd_check(args)
     rc, out = simulate(0, "iverilog")
     r = results_line(out)
-    rc2, out2 = simulate(0, "verilator") if v["verilator"] != "missing" else (1, "")
+    rc2, out2 = simulate(0, "verilator") if (v["verilator"] != "missing" and cxx_ok()) else (1, "")
     r2 = results_line(out2)
     vals = dict(v)
     vals.update({"tests": r.get("tests", "?"), "fails_iverilog": r.get("fails", "?"),
@@ -222,8 +241,10 @@ def synth_area_delay(verilog, define, lib, top="cpu8x_core"):
     area = re.findall(r"Chip area for module .*?: ([\d.]+)", out)
     delay = re.findall(r"Delay =\s+([\d.]+) ps", out)
     stat = out[out.rfind("Printing statistics"):] if "Printing statistics" in out else out
-    flops = sum(int(n) for n in re.findall(r"sky130_fd_sc_hd__(?:df|sdf|edf)\w+\s+(\d+)", stat))
-    cells = re.findall(r"Number of cells:\s+(\d+)", stat)
+    # Yosys 0.33 prints "<cell> <count>"; Yosys 0.5x and later print "<count> <area> <cell>"
+    flops = sum(int(n) for n in re.findall(r"sky130_fd_sc_hd__(?:df|sdf|edf)\w+[ \t]+(\d+)[ \t]*$", stat, re.M)) or \
+        sum(int(n) for n in re.findall(r"^\s*(\d+)\s+[\d.E+-]+\s+sky130_fd_sc_hd__(?:df|sdf|edf)\w+", stat, re.M))
+    cells = re.findall(r"Number of cells:\s+(\d+)", stat) or re.findall(r"^\s*(\d+)\s+[\d.E+-]+\s+cells\s*$", stat, re.M)
     if not area or not delay:
         print(out[-3000:])
         sys.exit("Yosys did not report area or delay: see the log above.")
@@ -277,6 +298,7 @@ def cmd_lab04(args):
 def cmd_lab05(args):
     m = choice(args)
     say(f"Lab 5: regression with coverage, MUL_IMPL={m}")
+    need_cxx("Lab 5")
     shutil.rmtree(SIMDIR + "/cov", ignore_errors=True)
     sh(f"verilator --cc --exe --build -j 4 --timing -Wno-fatal --coverage -DMUL_IMPL={m} --Mdir {SIMDIR}/cov "
        f"--top-module tb_cpu8x {SIM_FILES} {DES}/tb/sim_main.cpp", cwd=DES, check=True, quiet=True)
@@ -285,7 +307,8 @@ def cmd_lab05(args):
     rc, out = sh(SIMDIR + "/cov/Vtb_cpu8x", cwd=DES)
     r = results_line(out)
     rc, cov = sh("verilator_coverage --annotate coverage_annotated coverage.dat", cwd=DES)
-    pct = re.findall(r"Total coverage \((\d+)/(\d+)\) ([\d.]+)%", cov)
+    pct = re.findall(r"Total coverage \((\d+)/(\d+)\) ([\d.]+)%", cov) or \
+        [(b, c_, a) for a, b, c_ in re.findall(r"all attached points covered : ([\d.]+)%\s+\((\d+)/(\d+)\)", cov)]
     print("   Annotated source: design/cpu8x/coverage_annotated/cpu8x_core.v  (lines marked %000000 never ran)")
     record("lab05", {"tests": r.get("tests", "?"), "fails": r.get("fails", "?"), "mul_tests": r.get("mul_tests", "?"),
                      "func_bins_hit": r.get("func_bins_hit", "?"),
@@ -307,6 +330,7 @@ def run_sva(m, core, sva):
 def cmd_lab06(args):
     m = choice(args)
     say(f"Lab 6: SVA assertions. First your design (MUL_IMPL={m}), then the suspect design")
+    need_cxx("Lab 6")
     sva = os.path.join(DES, "sva", "cpu8x_sva.sv")
     n_assert = len(re.findall(r"^\s*\w+\s*:\s*assert property", open(sva).read(), re.M))
     ok, fired, _ = run_sva(m, "rtl/cpu8x_core.v", sva)
@@ -361,7 +385,23 @@ PD_KEYS = [("design__instance__count", "cells"), ("design__instance__area", "cel
            ("power__total", "power_w")]
 
 
+def via_container():
+    """Labs 7 to 9 need LibreLane. Where it is not installed on the host (a RHEL server, a conda setup),
+    run this same ./cn command inside the LibreLane container with tools/cn_shell.sh."""
+    if IN_CONTAINER:
+        return
+    import importlib.util
+    if importlib.util.find_spec("librelane"):
+        return
+    if shutil.which("docker") or shutil.which("podman"):
+        print("   LibreLane is not installed here: running this lab inside the LibreLane container (tools/cn_shell.sh)")
+        sys.stdout.flush()
+        os.execvp("bash", ["bash", os.path.join(ROOT, "tools", "cn_shell.sh"), "./cn"] + sys.argv[1:])
+    sys.exit("Labs 7 to 9 need LibreLane (pip) or Docker/Podman. Neither is here: use ./cn flow cadence on a Cadence server.")
+
+
 def cmd_pd(lab, args):
+    via_container()
     m = choice(args)
     period = 10.0
     for a in args:
@@ -375,11 +415,12 @@ def cmd_pd(lab, args):
     pdk = ""
     if os.environ.get("CN_MANUAL_PDK_ROOT"):      # a SKY130A tree not managed by ciel (e.g. a USB copy)
         pdk = f"--manual-pdk --pdk-root {os.environ['CN_MANUAL_PDK_ROOT']} "
-    if not os.path.realpath(ROOT).startswith(os.path.realpath(os.path.expanduser("~"))):
+    if not IN_CONTAINER and not os.path.realpath(ROOT).startswith(os.path.realpath(os.path.expanduser("~"))):
         sys.exit("Keep the repo inside your home folder: LibreLane's Docker container only sees your home folder.")
-    ll = f"{sys.executable} -m librelane --dockerized {pdk}--run-tag {tag} --overwrite {to}{os.path.basename(cfg)}"
+    docker = "" if IN_CONTAINER else "--dockerized "
+    ll = f"{sys.executable} -m librelane {docker}{pdk}--run-tag {tag} --overwrite {to}{os.path.basename(cfg)}"
     # LibreLane starts Docker with a terminal (-t); 'script' gives it one when cn is not run from a terminal
-    cmd = ll if sys.stdin.isatty() else f"script -qec '{ll}' /dev/null"
+    cmd = ll if (sys.stdin.isatty() or IN_CONTAINER) else f"script -qec '{ll}' /dev/null"
     rc, out = sh(cmd, cwd=work)
     run_dir = os.path.join(work, "runs", tag)
     met = last_metrics(run_dir)
@@ -399,6 +440,40 @@ def cmd_pd(lab, args):
     if not step:
         print("   Layout: cd pd/work/<id> && python3 -m librelane --dockerized --last-run --flow OpenInKLayout " + os.path.basename(cfg))
     record(lab, vals, mul_impl=m)
+
+
+def cmd_pictures(args):
+    """Stage pictures (floor plan, power grid, placement, CTS, routing, GDS) and a results table."""
+    if not shutil.which("docker"):
+        via_container()
+    lab = args[0] if args and args[0].startswith("lab") else "lab09"
+    m = choice([a for a in args if not a.startswith("lab")])
+    work = os.path.join(ROOT, "pd", "work", my_id())
+    runs = sorted(glob.glob(os.path.join(work, "runs", f"{lab}_m{m}_*")), key=os.path.getmtime)
+    if not runs:
+        sys.exit(f"No {lab} run for MUL_IMPL={m} yet: run ./cn {lab} first.")
+    tag = os.path.basename(runs[-1])
+    home = os.path.expanduser("~")
+    pdk = os.environ.get("CN_MANUAL_PDK_ROOT") or os.environ.get("PDK_ROOT") or os.path.join(home, ".ciel")
+    mounts = f"-v {home}:{home}" + ("" if os.path.realpath(pdk).startswith(home) else f" -v {pdk}:{pdk}")
+    say(f"Pictures of {tag} (about 30 s)")
+    if IN_CONTAINER:
+        rc, out = sh(f"PDK_ROOT={pdk} bash {ROOT}/pd/capture_stages.sh {tag}", cwd=work, quiet=True)
+    else:
+        rc, out = sh(f"docker run --rm --user {os.getuid()}:{os.getgid()} -e HOME={home} {mounts} -e PDK_ROOT={pdk} -w {work} "
+                     f"ghcr.io/librelane/librelane:{LIBRELANE_VERSION} "
+                     f"bash {ROOT}/pd/capture_stages.sh {tag}", quiet=True)
+    folder = os.path.join(work, f"stage_capture_{tag}")
+    if not os.path.isdir(folder):
+        print(out[-2000:]); sys.exit("No pictures written: see the messages above.")
+    say("Clock tree pictures (the clock nets in bright colours)")
+    sh(f"PDK_ROOT={pdk} {sys.executable} {ROOT}/pd/render_clock_tree.py {runs[-1]} {folder}", quiet=True)
+    rel = os.path.relpath(folder, ROOT)
+    print(f"   {rel}/")
+    for f in sorted(os.listdir(folder)):
+        if f.endswith((".png", ".svg", ".txt")): print(f"      {f}")
+    print("   To look at them: copy the folder to your laptop (MobaXterm: left-hand file panel, right-click, Download)\n"
+          "   and open the PNG files; .svg files open in any web browser.")
 
 
 # ---------------------------------------------------------------- results
@@ -458,7 +533,7 @@ def cadence_dispatch(name, args):
     return COMMANDS[name](args)       # Labs 2 and 3 are the same in both flows
 
 
-COMMANDS = {"flow": cmd_flow, "setup": cmd_setup, "choose": cmd_choose, "check": cmd_check, "show": cmd_show, "pack": cmd_pack,
+COMMANDS = {"pictures": cmd_pictures, "flow": cmd_flow, "setup": cmd_setup, "choose": cmd_choose, "check": cmd_check, "show": cmd_show, "pack": cmd_pack,
             "results": cmd_results, "lab01": cmd_lab01, "lab02": cmd_lab02, "lab03": cmd_lab03, "lab04": cmd_lab04,
             "lab05": cmd_lab05, "lab06": cmd_lab06}
 for _lab in PD_STEPS:

@@ -1,0 +1,30 @@
+
+== Lab 6: SVA assertions. First your design (MUL_IMPL=1), then the suspect design
+$ verilator --binary --timing --assert -Wno-fatal -DMUL_IMPL=1 --Mdir /root/cap/.cn/sim/sva --top-module tb_cpu8x tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v /root/cap/design/cpu8x/sva/cpu8x_sva.sv
+$ /root/cap/.cn/sim/sva/Vtb_cpu8x
+CPU8-X testbench, MUL_IMPL=1
+PASS-COUNT after Fibonacci: 15 of 15
+RESULT mul_impl=1
+RESULT tests=228
+RESULT fails=0
+RESULT mul_tests=212
+RESULT cycles_mul_15x17=38
+RESULT cycles_fib14=548
+RESULT func_bins_hit=5/5
+ALL TESTS PASSED
+- tb/tb_cpu8x.v:108: Verilog $finish
+
+== Suspect design (iterative MUL): the testbench passes. Do your assertions agree?
+$ verilator --binary --timing --assert -Wno-fatal -DMUL_IMPL=1 --Mdir /root/cap/.cn/sim/sva --top-module tb_cpu8x tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v /root/cap/labs/lab06_sva/suspect/cpu8x_core_suspect.v /root/cap/design/cpu8x/sva/cpu8x_sva.sv
+$ /root/cap/.cn/sim/sva/Vtb_cpu8x
+CPU8-X testbench, MUL_IMPL=1
+PASS-COUNT after Fibonacci: 15 of 15
+[140135000] %Error: cpu8x_sva.sv:34: Assertion failed in TOP.tb_cpu8x.dut.u_core.u_sva.g_iter.a_mul_latency: 'assert' failed.
+%Error: /root/cap/design/cpu8x/sva/cpu8x_sva.sv:34: Verilog $stop
+Aborting...
+Aborted
+
+== Recorded results/team05/lab06_m1.json
+   assertions_in_file  9
+   own_design_clean    yes
+   suspect_caught      yes: a_mul_latency

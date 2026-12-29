@@ -1,0 +1,26 @@
+
+== Lab 4: your RTL with MUL_IMPL=1 (iterative shift-add). Lint, then simulate
+$ verilator --lint-only -Wall -DMUL_IMPL=1 --top-module cpu8x_top rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v
+
+$ iverilog -g2012 -DMUL_IMPL=1 -o /root/cap/.cn/sim/sim tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v 
+
+$ vvp -n /root/cap/.cn/sim/sim
+CPU8-X testbench, MUL_IMPL=1
+PASS-COUNT after Fibonacci: 15 of 15
+RESULT mul_impl=1
+RESULT tests=28
+RESULT fails=0
+RESULT mul_tests=12
+RESULT cycles_mul_15x17=38
+RESULT cycles_fib14=548
+RESULT func_bins_hit=0/5
+ALL TESTS PASSED
+tb/tb_cpu8x.v:108: $finish called at 145996000 (1ps)
+
+== Recorded results/team05/lab04_m1.json
+   lint_warnings     0
+   lint_errors       0
+   tests             28
+   fails             0
+   cycles_mul_15x17  38
+   cycles_fib14      548

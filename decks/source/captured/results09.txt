@@ -1,0 +1,20 @@
+Stage results for runs/lab09_m1_p10p0
+
+Cells after synthesis                          431
+Cell area (um2)                                5,529
+Setup WNS before layout (ns)                   +1.53
+Die area (um2)                                 17,919
+Core area (um2)                                13,719
+Utilization after placement                    45%
+Cells after placement                          650
+Clock skew, reported (ns, incl. uncertainty)   0.255
+Cells after CTS                                752
+Wirelength (um)                                13,241
+Vias                                           3,853
+Routing DRC errors                             0
+Setup WNS after routing, worst corner (ns)     -0.07
+Hold WNS after routing, worst corner (ns)      +0.11
+Total power (mW)                               0.987
+Magic DRC errors                               0
+KLayout DRC errors                             0
+LVS errors (0 = match)                         0

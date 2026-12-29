@@ -1,0 +1,24 @@
+ 000364                             pc    <= pc + 8'd1;
+ 000364                             state <= S_FETCH;
+                                end
+ 000227                         OP_HLT: begin
+ 000227                             halted <= 1'b1;
+ 000227                             state  <= S_HALT;
+                                end
+ 000212                         OP_MUL: begin
+%000000                             if (MUL_IMPL == 2) begin
+%000000                                 c     <= prod_comb[7:0];
+%000000                                 carry <= |prod_comb[15:8];
+%000000                                 pc    <= pc + 8'd1;
+%000000                                 state <= S_FETCH;
+%000000                             end else if (MUL_IMPL == 1) begin
+ 000212                                 phi    <= 8'd0;
+ 000212                                 plo    <= b;
+ 000212                                 mcnt   <= 3'd0;
+ 000212                                 state  <= S_MUL;
+%000000                             end else begin                    // no multiplier: trap
+%000000                                 halted  <= 1'b1;
+%000000                                 illegal <= 1'b1;
+%000000                                 state   <= S_HALT;
+                                    end
+                                end

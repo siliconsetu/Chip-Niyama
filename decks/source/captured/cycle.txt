@@ -1,0 +1,5 @@
+Cycles for one multiply program (15 x 17) and for Fibonacci(14):
+MUL_IMPL  choice                 cycles_mul cycles_fib14
+       0  software loop                 475          548
+       1  iterative shift-add            38          548
+       2  single-cycle                   30          548

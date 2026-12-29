@@ -1,0 +1,26 @@
+
+== Lab 5: regression with coverage, MUL_IMPL=1
+$ verilator --cc --exe --build -j 4 --timing -Wno-fatal --coverage -DMUL_IMPL=1 --Mdir /root/cap/.cn/sim/cov --top-module tb_cpu8x tb/tb_cpu8x.v rtl/cpu8x_top.v rtl/ram256.v rtl/cpu8x_core.v /root/cap/design/cpu8x/tb/sim_main.cpp
+$ /root/cap/.cn/sim/cov/Vtb_cpu8x
+CPU8-X testbench, MUL_IMPL=1
+PASS-COUNT after Fibonacci: 15 of 15
+RESULT mul_impl=1
+RESULT tests=228
+RESULT fails=0
+RESULT mul_tests=212
+RESULT cycles_mul_15x17=38
+RESULT cycles_fib14=548
+RESULT func_bins_hit=5/5
+ALL TESTS PASSED
+- tb/tb_cpu8x.v:108: Verilog $finish
+$ verilator_coverage --annotate coverage_annotated coverage.dat
+Total coverage (91/113) 80.00%
+See lines with '%00' in coverage_annotated
+   Annotated source: design/cpu8x/coverage_annotated/cpu8x_core.v  (lines marked %000000 never ran)
+
+== Recorded results/team05/lab05_m1.json
+   tests              228
+   fails              0
+   mul_tests          212
+   func_bins_hit      5/5
+   line_coverage_pct  80.00
