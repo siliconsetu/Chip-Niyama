@@ -1,6 +1,6 @@
 # Lab 8: floor plan, placement, clock tree
 
-**When:** Day 2 S4 · 55 min
+**When:** Day 6 S1 · 55 min
 
 **Goal:** Take your variant through floor plan, power grid, placement and CTS.
 

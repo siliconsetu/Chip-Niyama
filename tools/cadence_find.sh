@@ -21,6 +21,10 @@ for t in xrun imc genus lec innovus tempus pegasus quantus; do
     p=$(find "${ROOTS[@]}" -maxdepth 7 \( -path '*/tools/bin/'$t -o -path '*/bin/'$t \) -type f -perm -u+x 2>/dev/null \
         | grep -v -E '/(64bit|tools\.lnx86|lnx86)/' | sort -V | tail -1)
   fi
+  # IMC must be the one from the Xcelium install: an older IMC (e.g. INCISIVE 15.2) can't read Xcelium coverage
+  if [ "$t" = imc ] && [ -n "${BIN[xrun]:-}" ]; then
+    for c in "$(dirname "${BIN[xrun]}")/imc" "$(dirname "$(readlink -f "${BIN[xrun]}")")/imc"; do [ -x "$c" ] && { p="$c"; break; }; done
+  fi
   BIN[$t]="$p"
   printf '   %-8s %-48s %s\n' "$t" "${p:-NOT FOUND}" "${WHAT[$t]}"
 done

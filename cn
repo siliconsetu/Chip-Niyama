@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cn: one command for every Chip Niyama lab.
 
-  ./cn setup <your-id>          once: team01 ... team12, or mentor
+  ./cn setup <your-id>          once: team01 ... team15, or mentor
   ./cn check                    are the tools and the PDK here?
   ./cn lab01 ... ./cn lab09     run a lab and record its results
   ./cn capstone                 full flow on your chosen variant
@@ -34,7 +34,7 @@ def say(msg): print(f"\n== {msg}", flush=True)
 def sh(cmd, cwd=None, check=False, quiet=False):
     """Run a shell command, echo it, return (rc, output)."""
     print(f"$ {cmd}", flush=True)
-    p = subprocess.run(cmd, shell=True, cwd=cwd or ROOT, text=True,
+    p = subprocess.run(cmd, shell=True, cwd=cwd or ROOT, stdin=subprocess.DEVNULL, universal_newlines=True, errors="replace",
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if not quiet:
         text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\]8;[^\x1b]*\x1b\\", "", p.stdout)
@@ -58,7 +58,7 @@ def put(name, value):
 def my_id():
     i = get("id")
     if not i:
-        sys.exit("Run ./cn setup <your-id> first (team01 ... team12, or mentor).")
+        sys.exit("Run ./cn setup <your-id> first (team01 ... team15, or mentor).")
     return i
 
 
@@ -91,12 +91,17 @@ def record(lab, values, mul_impl=None, note=""):
 
 
 def tool_version(cmd):
-    p = subprocess.run(cmd, shell=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    p = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, universal_newlines=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if p.returncode != 0 and not p.stdout:
         return "missing"
-    line = (p.stdout.strip().splitlines() or ["missing"])[0]
-    m = re.search(r"\d+\.\d+(\.\d+)?", line)
-    return m.group(0) if m and "not found" not in line else "missing"
+    lines = p.stdout.strip().splitlines()
+    if not lines or "not found" in lines[0]:
+        return "missing"
+    for line in lines[:8]:   # Cadence tools may print banner or licence lines before the version
+        m = re.search(r"\d+\.\d+(\.\d+|-s\d+)?", line)
+        if m:
+            return m.group(0)
+    return "missing"
 
 
 def find_lib():
@@ -232,11 +237,15 @@ def cmd_lab02(args):
 
 
 def synth_area_delay(verilog, define, lib, top="cpu8x_core"):
+    if flow() == "cadence" or not shutil.which("yosys"):
+        sys.path.insert(0, os.path.join(ROOT, "commercial", "cadence"))
+        import cn_cadence
+        return cn_cadence.area_delay(sys.modules[__name__], verilog, lib)
     ys = (f"read_verilog {define} {verilog}; synth -top {top} -flatten; dfflibmap -liberty {lib}; "
           f"abc -liberty {lib} -D 1000 -script "
           "+strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,{D};&put;buffer;upsize,{D};dnsize,{D};stime,-p; "
           f"opt_clean; stat -liberty {lib}")
-    p = subprocess.run(["yosys", "-p", ys], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    p = subprocess.run(["yosys", "-p", ys], stdin=subprocess.DEVNULL, universal_newlines=True, errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = p.stdout
     area = re.findall(r"Chip area for module .*?: ([\d.]+)", out)
     delay = re.findall(r"Delay =\s+([\d.]+) ps", out)
@@ -252,7 +261,8 @@ def synth_area_delay(verilog, define, lib, top="cpu8x_core"):
 
 
 def cmd_lab03(args):
-    say("Lab 3: architecture trade-off. Cycle model + Yosys on SKY130 for all three multipliers")
+    tool = "Genus" if flow() == "cadence" or not shutil.which("yosys") else "Yosys"
+    say(f"Lab 3: architecture trade-off. Cycle model + {tool} on SKY130 for all three multipliers")
     sys.path.insert(0, os.path.join(ROOT, "arch"))
     import cycle_model
     lib = find_lib()
@@ -276,7 +286,8 @@ def cmd_lab03(args):
     say("PPA table (arch/out/ppa_table.csv)")
     for l in lines:
         print("   " + l.replace(",", "  |  "))
-    print("\n   Logic delay is ABC's estimate without wires; Lab 7 measures real timing with OpenSTA.")
+    print("\n   Logic delay is " + ("ABC's estimate" if tool == "Yosys" else "Genus' longest register-to-register data path")
+          + " without wires; Lab 7 measures real timing.")
     c = get("choice")
     vals["team_choice"] = c if c is not None else "not chosen yet: ./cn choose 0|1|2"
     record("lab03", vals)
@@ -515,7 +526,7 @@ def flow():
 def cmd_flow(args):
     if args and args[0] in ("open", "cadence"):
         put("flow", args[0])
-    say(f"Flow: {flow()}" + ("  (Cadence labs are an UNTESTED first cut: commercial/README.md)" if flow() == "cadence" else ""))
+    say(f"Flow: {flow()}" + ("  (what has run on Cadence so far: commercial/README.md)" if flow() == "cadence" else ""))
 
 
 def cadence_dispatch(name, args):
@@ -539,7 +550,19 @@ COMMANDS = {"pictures": cmd_pictures, "flow": cmd_flow, "setup": cmd_setup, "cho
 for _lab in PD_STEPS:
     COMMANDS[_lab] = (lambda l: (lambda a: cmd_pd(l, a)))(_lab)
 
+def _keep_tty():
+    """Some Cadence tools leave the terminal raw (no echo, Enter dead) even with stdin closed: restore it on exit."""
+    try:
+        import termios, atexit
+        fd = sys.stdin.fileno()
+        saved = termios.tcgetattr(fd)
+        atexit.register(lambda: termios.tcsetattr(fd, termios.TCSADRAIN, saved))
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    _keep_tty()
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
         print(__doc__); sys.exit(0 if len(sys.argv) < 2 else 1)
     if flow() == "cadence" and sys.argv[1].startswith(("lab", "capstone")):

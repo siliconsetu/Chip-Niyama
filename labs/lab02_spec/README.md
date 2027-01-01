@@ -1,6 +1,6 @@
 # Lab 2: specification
 
-**When:** Day 1 S2 · 50 min
+**When:** Day 1 S3 · 50 min
 
 **Goal:** Write the MUL spec that the designer, the verifier and the layout engineer will all work from.
 

@@ -1,8 +1,10 @@
 # Lab 7: synthesis and timing
 
-**When:** Day 2 S3 · 50 min
+**When:** Day 5 S4 · 55 min, with the quiz
 
-**Goal:** Synthesize your CPU8-X with LibreLane (Yosys) on SKY130 and read OpenSTA's timing before layout.
+**Goal:** Synthesise your CPU8-X on SKY130, read the timing before layout, and prove that the netlist equals your RTL.
+
+**Cadence flow (the college's server):** `./cn lab07` runs Genus, then Conformal LEC. It prints the report folder: `synth/timing.rpt` is the worst path, `synth/area.rpt` the area, `lec/` the proof. `lec_nonequivalent` must be 0. Genus reads the typical corner here; Tempus checks the slow corner in Lab 9. The steps below are the same; the report paths and the mentor's cell counts are for the open-source flow (LibreLane: Yosys and OpenSTA).
 
 ## Steps
 ```bash

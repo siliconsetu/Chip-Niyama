@@ -1,9 +1,10 @@
 # Chip Niyama: The Art and Discipline of Taking Code to Silicon
 
-A 3-Day Bootcamp for Faculty on Spec to GDSII · Silicon Setu · Ignytion IO · Bharath Semiconductor Society
+Spec to GDSII for faculty: the labs of the 6-day program "Semiconductor IC Design" (4 to 9 January 2027) · Silicon Setu · Ignytion IO · Bharath Semiconductor Society
 
 **One clone has everything:** every lab, the design, the scripts, the decks.
 No internet? The USB drive has the same repo as a zip (`setup/README.md`).
+Setting up the college server for the 6-day program: [`setup/SETUP_6DAY.md`](setup/SETUP_6DAY.md).
 
 ```bash
 git clone <repo-url> ~/Chip-Niyama && cd ~/Chip-Niyama
@@ -29,18 +30,21 @@ Each team picks the multiplier (`./cn choose 0|1|2`) and carries it to GDS:
 ## Labs
 | Lab | Day / slot | What | Tools (open-source flow) |
 |---|---|---|---|
-| 1 | D1 S1 | Kit check | Icarus, Verilator, Yosys |
-| 2 | D1 S2 | MUL spec, block diagram, timing diagram | draw.io, WaveDrom |
-| 3 | D1 S3 | Architecture trade-off: cycles, area, delay | Python cycle model, Yosys + SKY130 |
-| 4 | D1 S4 | RTL: implement MUL | Verilator lint, Icarus |
-| 5 | D2 S1 | Random tests, functional and line coverage | Verilator coverage |
-| 6 | D2 S2 | SVA assertions (1-hour session) | Verilator --assert |
-| 7 | D2 S3 | Synthesis and timing before layout | LibreLane: Yosys, OpenSTA |
-| 8 | D2 S4 | Floor plan, placement, clock tree | LibreLane: OpenROAD, KLayout |
-| 9 | D3 S1 | Routing, DRC, LVS, sign-off timing | LibreLane: OpenROAD, Magic, KLayout, Netgen |
-| Capstone | D3 S2–S4 | Own variant, own clock, GDS, 10-minute talk | all |
+| 1 | D1 S2 | Logins, workspace, tool check, CPU8 regression | Icarus, Verilator, Yosys |
+| 2 | D1 S3 | MUL spec, block diagram, timing diagram | draw.io, WaveDrom |
+| 3 | D1 S4 | Architecture trade-off: cycles, area, delay | Python cycle model, Yosys + SKY130 |
+| 4 | D4 S1 | RTL: implement MUL | Verilator lint, Icarus |
+| 5 | D4 S4 | Random tests, functional and line coverage | Verilator coverage |
+| 6 | D5 S1 | SVA assertions; UVM demo (`labs/lab_uvm/`, self-study) | Verilator --assert |
+| 7 | D5 S4 | Synthesis and timing before layout | LibreLane: Yosys, OpenSTA |
+| 8 | D6 S1 | Floor plan, placement, clock tree | LibreLane: OpenROAD, KLayout |
+| 9 | D6 S2 | Routing, DRC, LVS, sign-off timing | LibreLane: OpenROAD, Magic, KLayout, Netgen |
+| Capstone | D6 S3, S4 | Own variant, own clock, GDS, 5-minute talk | all |
 
-Guides: `labs/<lab>/README.md`. Decks: `decks/`.
+D2 and D3 have no tool labs: they cover manufacturing, test, reliability and the CPU role play.
+On the college's Cadence tools the commands are the same after `./cn flow cadence`: see `commercial/README.md`.
+
+Guides: `labs/<lab>/README.md`. Sheets, case packs and the timetable: `program_6day/`.
 
 ## Folders
 | Folder | What |
@@ -52,9 +56,10 @@ Guides: `labs/<lab>/README.md`. Decks: `decks/`.
 | `labs/` | one guide per lab |
 | `results/` | `mentor/` reference results; each team's folder appears when it runs a lab |
 | `tools/` | results deck, release and USB zips |
-| `decks/` | anchor decks for Days 1 to 3 |
-| `commercial/` | Phase B: the same labs on Synopsys and Cadence tools (after the college confirms licences) |
-| `mentor/` | **mentors only**: reference RTL, testbench, assertions, spec, seeded bug, reference run. Not in the student zip |
+| `decks/` | anchor decks of the 3-day version; `Capstone_Template_5min.pptx` for the Day 6 talks |
+| `program_6day/` | timetable, worksheets, case packs and data for the 6-day program |
+| `commercial/` | the same labs on Cadence tools |
+| `mentor/` | **mentors only**: reference RTL, testbench, assertions, spec, seeded bug, reference run, and `program_6day/` with the anchor book, all decks and answers. Not in the student zip |
 
 ## Collecting results
 Teams: `./cn pack` and hand over `results_<id>.zip`. Mentor: drop the zips in `results/inbox/`, then `./cn results`

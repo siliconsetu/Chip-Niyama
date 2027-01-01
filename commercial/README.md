@@ -1,26 +1,36 @@
 # Phase B: the same labs on Cadence tools
 
-**Status: UNTESTED first cut.** These scripts were written for the college's Cadence installation and
-have not been run on Cadence tools yet (we have no access to their servers). Only the `./cn`
-plumbing was checked, with a stand-in for `xrun`. Plan a pilot on site before the event (see the
-plan deck). The open-source flow (Phase A) is unchanged and stays the fallback: `./cn flow open`.
+**Status, 1 January 2027.** The scripts ran on the college's Cadence tools on 30 December 2026. The open-source
+flow (Phase A) is unchanged and stays the fallback: `./cn flow open`.
+
+| Lab | On the college's tools | Still to confirm there |
+|---|---|---|
+| 1, 4, 6 | passed (Xcelium, HAL) | none |
+| 3 | not run | the Genus version, `genus_ppa.tcl`: run `./cn flow cadence && ./cn lab03` once. Day 1 does not depend on it: teams use the laptop version |
+| 5 | coverage report not read | an IMC that matches Xcelium; the one found on the server was older |
+| 7 | passed: Genus 326 cells, LEC 120 equal, 0 different (MUL_IMPL 1) | none |
+| 8 | ran: 337 cells after CTS, setup +0.075 ns, hold +0.056 ns | one rerun with the latest scripts |
+| 9 | ran: 337 cells, 10,549 µm of wire, routing DRC 0, skew 0.011 ns, hold +0.058 ns in Innovus and Tempus. Setup at 10 ns is on the edge: Innovus +0.008 ns, Tempus -0.006 ns. (An earlier run the same day gave 433 cells: on-chip variation was switched on only after routing, so the tool added hold buffers that were not needed.) | one rerun with the latest scripts; if setup is negative, `./cn lab09 --period=10.5` |
+| 9, DRC and LVS in Pegasus | not run | needs a SKY130 Cadence kit (below) |
+| UVM demo | not run on Xcelium | `mentor/lab_uvm/README.md`, 5 minutes |
 
 ```bash
-./cn flow cadence        # Labs 1 and 4 to 9 and the capstone now use Cadence tools
+./cn flow cadence        # Labs 1, 3 to 9 and the capstone now use Cadence tools
 ./cn lab04               # same commands as before
-./cn flow open           # back to the tested open-source flow at any time
+./cn flow open           # back to the open-source flow at any time
 ```
 
 Cadence results are recorded as `lab04c`, `lab07c` ... next to the open-source `lab04`, `lab07`, so
 one results deck shows both. Mentor reference for the Cadence flow, on the college server:
-`CN_FLOW=cadence bash mentor/run_reference.sh --pd`.
+`bash mentor/run_reference.sh --cadence`.
 
 ## Tool for each lab
 
-| Lab | Open-source (Phase A, tested) | Cadence (Phase B, untested) | Script |
+| Lab | Open-source (Phase A, tested) | Cadence (Phase B) | Script |
 |---|---|---|---|
 | 1 Kit check, regression | Icarus, Verilator | Xcelium `xrun` | `cn_cadence.py` |
-| 2 Spec, 3 trade-off | draw.io, WaveDrom, Python, Yosys | same (no Cadence tool needed) | `cn` |
+| 2 Spec | draw.io, WaveDrom | same (no Cadence tool needed) | `cn` |
+| 3 Trade-off | Python, Yosys | Python, Genus | `genus_ppa.tcl` |
 | 4 RTL, lint | Verilator -Wall, Icarus | Xcelium HAL, `xrun` | `cn_cadence.py` |
 | 5 Coverage | Verilator coverage | Xcelium coverage, IMC | `imc_report.tcl` |
 | 6 SVA | Verilator --assert | Xcelium `-assert`, SimVision to debug | `cn_cadence.py` |
@@ -63,4 +73,4 @@ cd ~/Chip-Niyama && source commercial/cadence/cadence_env.sh
 ./cn setup team05 && ./cn flow cadence && ./cn lab01
 ```
 
-Every run writes inside the participant's own folder (`.cn/cds/<id>/`), so 12 teams can share one server.
+Every run writes inside the participant's own folder (`.cn/cds/<id>/`), so 15 teams can share one server.

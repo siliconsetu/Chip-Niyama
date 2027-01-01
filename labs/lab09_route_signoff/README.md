@@ -1,6 +1,6 @@
 # Lab 9: routing and sign-off
 
-**When:** Day 3 S1 · 65 min
+**When:** Day 6 S2 · 65 min
 
 **Goal:** Route, extract, check timing, DRC and LVS: a clean GDS.
 

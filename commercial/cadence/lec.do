@@ -1,4 +1,4 @@
-// Conformal LEC: RTL against the Genus netlist (Lab 7, Cadence flow). UNTESTED first cut.
+// Conformal LEC: RTL against the Genus netlist (Lab 7, Cadence flow). Ran at the college on 30 Dec 2026: 120 points equivalent, 0 not.
 // ./cn lab07 replaces the @...@ fields.
 set log file @RUN@/lec/lec.log -replace
 read library -liberty -both @LIB@

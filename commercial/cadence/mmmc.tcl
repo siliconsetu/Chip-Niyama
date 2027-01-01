@@ -1,5 +1,5 @@
 # Analysis views for Innovus and Tempus: setup at ss_100C_1v60 and tt, hold at ff_n40C_1v95 and tt.
-# Same three corners LibreLane reports, so slack numbers can be compared. UNTESTED first cut.
+# Same three corners LibreLane reports, so slack numbers can be compared. Ran at the college on 30 Dec 2026.
 set ref $env(CN_SKY130_REF)
 create_library_set -name ls_tt -timing [list $ref/lib/sky130_fd_sc_hd__tt_025C_1v80.lib]
 create_library_set -name ls_ss -timing [list $ref/lib/sky130_fd_sc_hd__ss_100C_1v60.lib]

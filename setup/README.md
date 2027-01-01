@@ -1,12 +1,14 @@
 # Setting up a machine
 
+For the college server and the 6-day program, start with [`SETUP_6DAY.md`](SETUP_6DAY.md). This page is the general reference.
+
 One clone gets everything: all labs, all scripts, the decks.
 
 ```bash
 git clone <repo-url> ~/Chip-Niyama && cd ~/Chip-Niyama
 bash setup/install_ubuntu.sh          # once per machine (needs internet)
 source ~/cn-venv/bin/activate
-./cn setup team05                     # your id: team01 ... team12 (mentors: mentor)
+./cn setup team05                     # your id: team01 ... team15 (mentors: mentor)
 ./cn check                            # every line should say a version, "present" or "found"
 ```
 

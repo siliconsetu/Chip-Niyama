@@ -1,6 +1,6 @@
 # Lab 4: RTL
 
-**When:** Day 1 S4 · 60 min
+**When:** Day 4 S1 · 60 min
 
 **Goal:** Implement MUL in design/cpu8x/rtl/cpu8x_core.v for your choice (the TODOs).
 

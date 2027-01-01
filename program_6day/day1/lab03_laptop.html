@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 3: choose a multiplier</title>
+<style>
+:root{--navy:#1F3A5F;--ink:#1B2A38;--line:#C9D3DF;--pale:#EEF2F7;--amber:#FFC857;--good:#1E7B34;--bad:#B42318}
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 Calibri,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff}
+header{background:var(--navy);color:#fff;padding:20px 24px}header h1{margin:0;font:700 28px/1.2 Cambria,Georgia,serif}header p{margin:6px 0 0;color:#CADCFC}
+main{max-width:1000px;margin:0 auto;padding:8px 24px 60px}section{padding:18px 0;border-bottom:1px solid var(--line)}section:last-child{border:0}
+h2{font:700 21px/1.3 Cambria,Georgia,serif;color:var(--navy);margin:0 0 6px}p{margin:6px 0}
+label{font-weight:700}input[type=number]{width:84px;font:inherit;padding:6px 8px;border:1px solid #8796A8;border-radius:4px}
+input[type=range]{width:min(420px,100%);vertical-align:middle}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid var(--line);padding:8px 10px;text-align:right}
+th{background:var(--navy);color:#fff}th:first-child,td:first-child{text-align:left;font-weight:700}tr:nth-child(even) td{background:var(--pale)}
+.ok{color:var(--good);font-weight:700}.no{color:var(--bad);font-weight:700}.note{color:#4A5868;font-size:15px}
+#warn{color:var(--bad)}b.big{font-size:22px;color:var(--navy)}
+</style></head><body>
+<header><h1>Lab 3: choose a multiplier for CPU8-X</h1><p>Day 1 laptop version. Works offline: nothing to install.</p></header>
+<main>
+<section><h2>1. Count the cycles</h2>
+<p>First guess, on paper: how many clock cycles does 15 × 17 take with each multiplier? Then compare.</p>
+<p><label for="x">x</label> <input id="x" type="number" min="0" max="255" value="15"> &nbsp; <label for="y">y</label> <input id="y" type="number" min="0" max="255" value="17"> &nbsp; <span id="res" aria-live="polite"></span></p>
+<p id="warn" role="alert"></p>
+<div class="scroll"><table><thead><tr><th>Multiplier</th><th>Cycles</th><th>Area, µm²</th><th>Flip-flops</th><th>Logic delay, ns</th><th>Time = cycles × delay, ns</th><th>Time at 10 ns clock, ns</th></tr></thead><tbody id="ppa"></tbody></table></div>
+<p class="note">Cycles come from a model in this page that runs the real CPU8-X programs. Area, flip-flops and delay are reference numbers from the mentors' Yosys run on SKY130 (24 December 2026): synthesis estimates, with no wires yet.</p></section>
+<section><h2>2. Does a faster multiply matter?</h2>
+<p><label for="f">Share of the original run time spent in multiplies:</label> <input id="f" type="range" min="0" max="100" value="20"> <b id="fv"></b></p>
+<p>The whole program runs <b class="big" id="s1"></b> times faster with the iterative unit and <b class="big" id="s2"></b> times faster with the single-cycle unit.</p>
+<p class="note">Amdahl's law: speed-up = 1 / ((1 − f) + f / s), with s from the cycles in table 1.</p></section>
+<section><h2>3. Three customers, one chip each</h2>
+<p>Each customer runs 15 × 17 at a 10 ns clock. Which multipliers meet the need, and which is the smallest that does? The customers are invented for this exercise.</p>
+<div class="scroll"><table><thead><tr><th>Customer</th><th>Multiply within</th><th>Core area at most</th><th>0 software</th><th>1 iterative</th><th>2 single-cycle</th></tr></thead><tbody id="cust"></tbody></table></div>
+<p><button id="show" type="button" style="font:inherit;padding:8px 16px;border:0;border-radius:4px;background:var(--amber);color:var(--ink);font-weight:700;cursor:pointer">Show the answers</button></p></section>
+<section><h2>4. Decide</h2><p>Choose one multiplier for your team and write one sentence on the team sheet: what you choose, and the number that decided it. You will build this choice from Day 4 to Day 6.</p></section>
+</main>
+<script>
+var NAMES=["0 software loop","1 iterative","2 single-cycle"],AREA=[3533,4706,5384],FLOPS=[71,91,71],DELAY=[2.41,2.80,2.25];
+var SOFT=[2,65,0,66,1,64,5,4,66,6,7,2,8,66,9],HARD=[0,64,1,65,10,4,66,8,66,9];
+var CUST=[["Sensor tag: one reading a second",10000,4000],["Motor controller",1000,5000],["Audio filter",320,6000]],open_=false;
+function run(ch,x,y){var m=new Array(256).fill(0),p=ch?HARD:SOFT,i;for(i=0;i<p.length;i++)m[i]=p[i];m[64]=x;m[65]=y;
+ var pc=0,a=0,b=0,c=0,d=0,cy=0;for(;;){var op=m[pc],g=m[pc+1];
+ if(op===9)return cy+4;
+ if(op===5){c=(a+b)&255;pc++;cy+=3}else if(op===6){d=(d-1)&255;pc++;cy+=3}
+ else if(op===10){c=(a*b)&255;pc++;cy+=3+(ch===1?8:0)}else if(op===7){pc=d?g:pc+2;cy+=4}
+ else if(op===4){m[g]=c;pc+=2;cy+=5}else{var v=m[g];pc+=2;cy+=6;if(op===0)a=v;else if(op===1)b=v;else if(op===2)d=v}}}
+function el(i){return document.getElementById(i)}
+function draw(){var x=Number(el("x").value),y=Number(el("y").value),ok=Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<=255&&y<=255&&el("x").value!==""&&el("y").value!=="";
+ el("warn").textContent=!ok?"Enter whole numbers from 0 to 255: CPU8-X registers are 8 bits wide.":(y===0?"The software loop needs y of 1 or more. With y = 0 it goes round 256 times.":"");
+ if(!ok)return;var cy=[0,1,2].map(function(m){return run(m,x,y)});
+ el("res").textContent="= "+x*y+", low byte "+(x*y&255);
+ el("ppa").innerHTML=cy.map(function(c,m){return "<tr><td>"+NAMES[m]+"</td><td>"+c+"</td><td>"+AREA[m]+"</td><td>"+FLOPS[m]+"</td><td>"+DELAY[m].toFixed(2)+"</td><td>"+Math.round(c*DELAY[m])+"</td><td>"+c*10+"</td></tr>"}).join("");
+ var f=el("f").value/100;el("fv").textContent=el("f").value+"%";
+ [1,2].forEach(function(m){el("s"+m).textContent=(1/((1-f)+f*cy[m]/cy[0])).toFixed(2)})}
+function cust(){var cy=[0,1,2].map(function(m){return run(m,15,17)*10});
+ el("cust").innerHTML=CUST.map(function(c){var best=-1;[2,1,0].forEach(function(m){if(cy[m]<=c[1]&&AREA[m]<=c[2])best=m});
+ return "<tr><td>"+c[0]+"</td><td>"+c[1]+" ns</td><td>"+c[2]+" µm²</td>"+[0,1,2].map(function(m){if(!open_)return "<td>?</td>";
+  var t=cy[m]<=c[1],a=AREA[m]<=c[2];return "<td class='"+(t&&a?"ok":"no")+"'>"+(t&&a?(m===best?"yes, smallest":"yes"):(!t?"too slow":"too big"))+"</td>"}).join("")+"</tr>"}).join("");
+ el("show").textContent=open_?"Hide the answers":"Show the answers"}
+["x","y","f"].forEach(function(i){el(i).addEventListener("input",draw)});el("show").addEventListener("click",function(){open_=!open_;cust()});draw();cust();
+</script></body></html>
