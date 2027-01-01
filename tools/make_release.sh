@@ -5,7 +5,7 @@
 # The student zip is the repo without mentor/ (solutions, seeded bugs, answer keys).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
-mkdir -p dist
+mkdir -p dist; rm -f dist/Chip-Niyama_student.zip   # zip adds to an old file, so deleted files would stay in it
 git archive --format=zip --prefix=Chip-Niyama/ -o dist/Chip-Niyama_mentor.zip HEAD
 TMP="$(mktemp -d)"; git archive --format=tar --prefix=Chip-Niyama/ HEAD | tar -x -C "$TMP"
 rm -rf "$TMP/Chip-Niyama/mentor" "$TMP/Chip-Niyama/results/mentor"

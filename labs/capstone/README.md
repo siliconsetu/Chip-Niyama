@@ -1,8 +1,8 @@
 # Capstone
 
-**When:** Day 6 S3 (50 min lab, 40 min to prepare the talk) and S4 (12 talks: 4 min and 1 min for questions)
+**When:** Day 6 S3 (50 min lab, 40 min to prepare the talk) and S4 (8 talks, one for each team of two pairs: 5 min and 2 min for questions)
 
-**Goal:** Your own chip: your multiplier, your fastest clean clock, your GDS, your 5-minute talk.
+**Goal:** Each pair builds its own chip: your multiplier, your fastest clean clock, your GDS, your 5-minute talk.
 
 ## Steps
 ```bash

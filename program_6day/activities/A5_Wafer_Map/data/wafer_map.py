@@ -1,5 +1,5 @@
-"""Draw a wafer map and count the bins.   Usage: python3 wafer_map.py wafer_A.csv
-Needs Python 3 only; with matplotlib installed it also saves a picture (wafer_A.png).
+"""Draw a wafer map and count the bins.   Usage: python3 wafer_map.py wafer_1.csv
+Needs Python 3 only; with matplotlib installed it also saves a picture (wafer_1.png).
 Your part: add the yield by zone (radius_mm) and by probe site, the same way as the bins."""
 import csv, math, sys
 path = sys.argv[1]
